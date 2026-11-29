@@ -167,7 +167,9 @@ is
              return;
           end if;
           V := Evlr.Parse (Buf);
-          if Off > Unsigned_64'Last - 60 - V.Data_Length then
+          if Off > Unsigned_64'Last - 60
+            or else V.Data_Length > Unsigned_64'Last - 60 - Off
+          then
              return;
           end if;
           Off := Evlr.Next_Offset (Off, V.Data_Length);
@@ -538,7 +540,9 @@ is
                    exit;
                 end if;
                 V := Evlr.Parse (Hdr);
-                if Off > Unsigned_64'Last - 60 - V.Data_Length then
+                if Off > Unsigned_64'Last - 60
+                  or else V.Data_Length > Unsigned_64'Last - 60 - Off
+                then
                    R.Evlr_Chain_Ok := False;
                    exit;
                 end if;
