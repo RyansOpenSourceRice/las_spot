@@ -1,6 +1,7 @@
 with AUnit.Test_Suites; use AUnit.Test_Suites;
 with Header_Tests;
 with Point_Tests;
+with Validate_Tests;
 with Vlr_Tests;
 
 package body All_Suites is
@@ -10,6 +11,7 @@ package body All_Suites is
    begin
       Result.Add_Test (Header_Tests.Suite);
       Result.Add_Test (Point_Tests.Suite);
+      Result.Add_Test (Validate_Tests.Suite);
       Result.Add_Test (Vlr_Tests.Suite);
       return Result;
    end Suite;

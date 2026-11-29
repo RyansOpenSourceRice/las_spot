@@ -2,7 +2,7 @@ with AUnit; use AUnit;
 with AUnit.Test_Cases;
 with AUnit.Test_Suites;
 
---  Round-trip + accessor checks for PDRF 1/2/3 and 6/7/8.
+--  Round-trip + accessor checks for PDRF 0-10.
 --  All vectors hand-built; no real LiDAR data, no secrets.
 package Point_Tests is
 

@@ -15,10 +15,14 @@ is
      (Source => Integer_16, Target => Unsigned_16);
    function I8_To_U8 is new Ada.Unchecked_Conversion
      (Source => Integer_8, Target => Unsigned_8);
-   function U64_To_F64 is new Ada.Unchecked_Conversion
-     (Source => Unsigned_64, Target => IEEE_Float_64);
-   function F64_To_U64 is new Ada.Unchecked_Conversion
-     (Source => IEEE_Float_64, Target => Unsigned_64);
+    function U64_To_F64 is new Ada.Unchecked_Conversion
+      (Source => Unsigned_64, Target => IEEE_Float_64);
+    function F64_To_U64 is new Ada.Unchecked_Conversion
+      (Source => IEEE_Float_64, Target => Unsigned_64);
+    function U32_To_F32 is new Ada.Unchecked_Conversion
+      (Source => Unsigned_32, Target => IEEE_Float_32);
+    function F32_To_U32 is new Ada.Unchecked_Conversion
+      (Source => IEEE_Float_32, Target => Unsigned_32);
 
    function Get_U16 (Buf : Byte_Buffer; Off : Natural) return Unsigned_16 is   begin
       return Unsigned_16 (Buf (Off))
@@ -60,7 +64,12 @@ is
       return U16_To_I16 (Get_U16 (Buf, Off));
    end Get_I16;
 
-   function Get_F64 (Buf : Byte_Buffer; Off : Natural) return IEEE_Float_64 is
+    function Get_F32 (Buf : Byte_Buffer; Off : Natural) return IEEE_Float_32 is
+    begin
+       return U32_To_F32 (Get_U32 (Buf, Off));
+    end Get_F32;
+
+    function Get_F64 (Buf : Byte_Buffer; Off : Natural) return IEEE_Float_64 is
    begin
       return U64_To_F64 (Get_U64 (Buf, Off));
    end Get_F64;
@@ -135,7 +144,14 @@ is
       Put_U16 (Buf, Off, I16_To_U16 (V));
    end Put_I16;
 
-   procedure Put_F64
+    procedure Put_F32
+      (Buf : in out Byte_Buffer; Off : Natural; V : IEEE_Float_32)
+    is
+    begin
+       Put_U32 (Buf, Off, F32_To_U32 (V));
+    end Put_F32;
+
+    procedure Put_F64
      (Buf : in out Byte_Buffer; Off : Natural; V : IEEE_Float_64)
    is
    begin

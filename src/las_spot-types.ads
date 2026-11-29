@@ -53,7 +53,12 @@ is
        and then Off < Natural'Last
        and then Off + 1 <= Buf'Last;
 
-   function Get_F64 (Buf : Byte_Buffer; Off : Natural) return IEEE_Float_64
+    function Get_F32 (Buf : Byte_Buffer; Off : Natural) return IEEE_Float_32
+      with Pre => Buf'First <= Off
+        and then Off <= Natural'Last - 3
+        and then Off + 3 <= Buf'Last;
+
+    function Get_F64 (Buf : Byte_Buffer; Off : Natural) return IEEE_Float_64
      with Pre => Buf'First <= Off
        and then Off <= Natural'Last - 7
        and then Off + 7 <= Buf'Last;
@@ -100,7 +105,13 @@ is
        and then Off < Natural'Last
        and then Off + 1 <= Buf'Last;
 
-   procedure Put_F64
+    procedure Put_F32
+      (Buf : in out Byte_Buffer; Off : Natural; V : IEEE_Float_32)
+      with Pre => Buf'First <= Off
+        and then Off <= Natural'Last - 3
+        and then Off + 3 <= Buf'Last;
+
+    procedure Put_F64
      (Buf : in out Byte_Buffer; Off : Natural; V : IEEE_Float_64)
      with Pre => Buf'First <= Off
        and then Off <= Natural'Last - 7

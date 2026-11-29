@@ -30,3 +30,6 @@ gnatprove/
 # Editors
 *~
 .vscode/
+
+# Regenerable test-runner artifacts
+tests/*.las

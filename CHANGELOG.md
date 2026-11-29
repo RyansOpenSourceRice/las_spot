@@ -24,15 +24,32 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) (`Add
 - Slice 2 point formats: PDRF 1/2/3 (GPS-time, RGB, both — composed
   on Format 0) and PDRF 6/7/8 (LAS 1.4 layouts with 4-bit returns,
   channel/flag nibbles, 16-bit scan angle, color, NIR). New
-  `Point_Tests` suite + `All_Suites` combiner; 10/10 passing.
-  PDRF 4/5 (waveform) and 9/10 deferred to a later slice.
+   `Point_Tests` suite + `All_Suites` combiner; 10/10 passing.
+   PDRF 4/5/9/10 waveform formats landed in Slice 5.
 - Slice 3 VLR/EVLR + point reader: `Types` user-ID/description
   helpers, `Las_Spot.Vlr` (54-byte, known LASF IDs, offset math),
-  `Las_Spot.Evlr` (60-byte, 64-bit lengths), `IO` raw R/W at offset,
-  VLR/EVLR chain walking, header-geometry point reader/writer.
+  `Las_Spot.Evlr` (60-byte, 64-bit lengths), `IO` raw R/W, VLR/EVLR
+  chain walking, header-geometry point reader/writer.
   New `Vlr_Tests` incl. full-layout E2E (header + 2 VLRs + payload +
   2 points, 13/13 passing). `Stream_IO` Append_File covers in-place
   writes after `Set_Index`.
+- Slice 4 GeoTIFF payloads: `Las_Spot.Geo_Tiff` zero-copy views
+  (key directory with truncation guard, doubles, pipe-separated
+  ASCII), `IO.Read_Vlr_Data`, E2E upgraded to a real key directory
+  payload. 15/15 passing, warning-free.
+- Slice 5 waveforms + validation + streaming: `Types` F32 codecs,
+  `Las_Spot.Wave_Packet` (29-byte descriptor shared by PDRF 4/5 and
+  9/10) plus `Point_Format_4/5/9/10` (57/63/59/67 bytes; field tables
+  per LAZ 1.4 R1 App. A). New `Las_Spot.Validate` (version, header,
+  offset, format, length, legacy-vs-64-bit counts, point fit,
+  waveform/EVLR offsets) with `IO.Validate_File` refining VLR/EVLR
+  chain geometry and scanning the `laszip encoded`/22204 LAZ marker
+  (detection only — decoding lives in `laz_spot`). New streaming
+  reads: `Read_Points_Raw` (whole-point chunks), `Read_Vlr_Data_Chunk`
+  / `Read_Evlr_Data_Chunk` (payload slices for gigabyte EVLRs),
+  `File_Size`, `Points_That_Fit`. New `Validate_Tests` (valid file,
+  wire sizes, legacy/offset/fit negatives, LAZ compressors 2 and 0,
+  point + EVLR streaming reassembly). 25/25 passing, warning-free.
 
 ### Fixed
 - `alire.toml` manifest validity: description <= 72 chars, email on

@@ -4,6 +4,7 @@ with AUnit.Test_Cases; use AUnit.Test_Cases;
 with Interfaces; use Interfaces;
 with Las_Spot; use Las_Spot;
 with Las_Spot.Evlr;
+with Las_Spot.Geo_Tiff;
 with Las_Spot.Header;
 with Las_Spot.IO;
 with Las_Spot.Point_Format_0;
@@ -64,16 +65,63 @@ package body Vlr_Tests is
         "EVLR offset math");
    end Check_Evlr_Round_Trip;
 
+   procedure Check_Geo_Keys
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      use Las_Spot.Geo_Tiff;
+      Full  : Byte_Buffer (0 .. 15) := [others => 0];
+      Short : Byte_Buffer (0 .. 9) := [others => 0];
+      Key   : Geo_Key;
+   begin
+      Put_U16 (Full, 0, 1);
+      Put_U16 (Full, 2, 1);
+      Put_U16 (Full, 4, 0);
+      Put_U16 (Full, 6, 1);
+      Put_U16 (Full, 8, GTModelType_Key);
+      Put_U16 (Full, 10, 0);
+      Put_U16 (Full, 12, 1);
+      Put_U16 (Full, 14, Model_Geographic);
+      Assert (Key_Count (Full) = 1, "One key advertised");
+      Key := Get_Key (Full, 0);
+      Assert (Key.Key_Id = GTModelType_Key, "Model type key ID");
+      Assert (Key.Tag_Location = 0, "Inline SHORT value");
+      Assert (Key.Value_Offset = Model_Geographic, "Geographic model");
+      Put_U16 (Short, 6, 5);
+      Assert (Key_Count (Short) = 0, "Truncated directory rejected");
+   end Check_Geo_Keys;
+
+   procedure Check_Geo_Doubles_Ascii
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      use Las_Spot.Geo_Tiff;
+      Dbl : Byte_Buffer (0 .. 15) := [others => 0];
+      Asc : constant Byte_Buffer (0 .. 5) :=
+        [Character'Pos ('A'), Character'Pos ('|'),
+         Character'Pos ('B'), Character'Pos ('|'), 0, 0];
+   begin
+      Put_F64 (Dbl, 0, 1.5);
+      Put_F64 (Dbl, 8, -2.5);
+      Assert (Double_Count (Dbl) = 2, "Two doubles");
+      Assert (Get_Double (Dbl, 0) = 1.5, "First double");
+      Assert (Get_Double (Dbl, 1) = -2.5, "Second double");
+      Assert (Ascii_Text (Asc) = "A|B|", "ASCII text");
+      Assert (Param_Count ("A|B|") = 2, "Two ASCII params");
+      Assert (Param_Count ("") = 0, "Empty params");
+   end Check_Geo_Doubles_Ascii;
+
    procedure Check_E2E_Vlr_Points
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is
       pragma Unreferenced (T);
       use Las_Spot.Header;
+      use Las_Spot.Geo_Tiff;
       use Las_Spot.Point_Format_0;
       use Las_Spot.Vlr;
-      --  Layout: header(375) + VLR0(54) + payload(100)
+      --  Layout: header(375) + VLR0(54) + key dir(16)
       --          + VLR1(54) + point0(20) + point1(20).
-      Points_At : constant Unsigned_64 := 375 + 54 + 100 + 54;
+      Points_At : constant Unsigned_64 := 375 + 54 + 16 + 54;
       Path      : constant String := "test_e2e_vlr.las";
       H         : constant Public_Header :=
         (File_Source_Id   => 0,
@@ -105,7 +153,7 @@ package body Vlr_Tests is
       V0 : constant Vlr_Header :=
         (User_Id     => Lasf_Projection_Id,
          Record_Id   => GeoTiff_Directory_Tag,
-         Data_Length => 100,
+         Data_Length => 16,
          Description => To_Description ("t0"));
       V1 : constant Vlr_Header :=
         (User_Id     => Lasf_Spec_Id,
@@ -113,7 +161,7 @@ package body Vlr_Tests is
          Data_Length => 0,
          Description => To_Description ("t1"));
       Vlr_Buf : Byte_Buffer (0 .. Vlr.Header_Length - 1);
-      Pad     : constant Byte_Buffer (0 .. 99) := [others => 0];
+      Key_Dir : Byte_Buffer (0 .. 15) := [others => 0];
       P0      : constant Point_0 :=
         (X => 10, Y => 20, Z => 30, Intensity => 1,
          Flags => 0, Classification => 2, Scan_Angle => 0,
@@ -130,10 +178,18 @@ package body Vlr_Tests is
       Assert (Las_Spot.IO.Write_Header (Path, H), "Write header");
       Vlr.Serialize (V0, Vlr_Buf);
       Assert (Las_Spot.IO.Write_Raw_At (Path, 375, Vlr_Buf), "Write VLR0");
-      Assert (Las_Spot.IO.Write_Raw_At (Path, 375 + 54, Pad),
-        "Write payload");
+      Put_U16 (Key_Dir, 0, 1);
+      Put_U16 (Key_Dir, 2, 1);
+      Put_U16 (Key_Dir, 4, 0);
+      Put_U16 (Key_Dir, 6, 1);
+      Put_U16 (Key_Dir, 8, GTModelType_Key);
+      Put_U16 (Key_Dir, 10, 0);
+      Put_U16 (Key_Dir, 12, 1);
+      Put_U16 (Key_Dir, 14, Model_Geographic);
+      Assert (Las_Spot.IO.Write_Raw_At (Path, 375 + 54, Key_Dir),
+        "Write key directory");
       Vlr.Serialize (V1, Vlr_Buf);
-      Assert (Las_Spot.IO.Write_Raw_At (Path, 375 + 54 + 100, Vlr_Buf),
+      Assert (Las_Spot.IO.Write_Raw_At (Path, 375 + 54 + 16, Vlr_Buf),
         "Write VLR1");
       Serialize (P0, Pt_Buf);
       Assert (Las_Spot.IO.Write_Point_Raw (Path, H, 0, Pt_Buf),
@@ -156,6 +212,23 @@ package body Vlr_Tests is
          Assert (not Las_Spot.IO.Read_Vlr_Header (Path, Got_H, 2, Dummy_V),
            "VLR index 2 rejected");
       end;
+      declare
+         Data : Byte_Buffer (0 .. 15) := [others => 0];
+         Key  : Geo_Key;
+      begin
+         Assert (Las_Spot.IO.Read_Vlr_Data (Path, Got_H, 0, Data),
+           "Read VLR0 payload");
+         Assert (Key_Count (Data) = 1, "Payload holds one key");
+         Key := Get_Key (Data, 0);
+         Assert (Key.Key_Id = GTModelType_Key, "Payload key ID");
+         Assert (Key.Value_Offset = Model_Geographic, "Payload model");
+      end;
+      declare
+         Empty : Byte_Buffer (0 .. 0) := [others => 0];
+      begin
+         Assert (Las_Spot.IO.Read_Vlr_Data (Path, Got_H, 1, Empty),
+           "Empty payload reads true");
+      end;
       Assert (Las_Spot.IO.Read_Point_Raw (Path, Got_H, 0, Got_Pt),
         "Read point 0");
       Assert (Las_Spot.Point_Format_0.Parse (Got_Pt).X = 10, "Point 0 X");
@@ -171,6 +244,9 @@ package body Vlr_Tests is
       use Registration;
    begin
       Register_Routine (T, Check_Vlr_Round_Trip'Access, "VLR round-trip");
+      Register_Routine (T, Check_Geo_Keys'Access, "GeoTIFF keys");
+      Register_Routine
+        (T, Check_Geo_Doubles_Ascii'Access, "GeoTIFF doubles+ASCII");
       Register_Routine
         (T, Check_Evlr_Round_Trip'Access, "EVLR round-trip");
       Register_Routine
