@@ -14,3 +14,7 @@ alr build
 cd tests
 alr build
 ./bin/runner
+
+cd ../examples
+alr build
+./bin/las_info ../fuzz/seeds/huge_count.las > /dev/null

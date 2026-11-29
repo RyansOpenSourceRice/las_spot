@@ -13,6 +13,7 @@ Living direction doc. Updated as part of the change that shifts direction.
 - WKT payload views (LASF_Projection 2111/2112) + CRS coherence
   validation (single-WKT rule, PDRF 6-10 require the WKT bit).
 - Fuzz corpus (`fuzz/seeds`, 13 malformed shapes) + no-raise harness.
+- Example tools (`examples/`: `las_info`, `las_validate`).
 - Alire publish-ready metadata, tagged `v0.1.0`.
 
 ## Next

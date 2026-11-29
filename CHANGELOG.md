@@ -64,6 +64,13 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) (`Add
   promises one WKT record). New `fuzz/` corpus: deterministic
   `mkseeds.py` + 13 malformed seeds + `Fuzz_Tests` no-raise harness.
   30/30 passing, warning-free.
+- Slice 8 examples: `examples/` crate (`las_spot_examples`, path-pinned)
+  with `las_info` (header summary + verdict) and `las_validate`
+  (exit-code gate: VALID / INVALID / UNSUPPORTED / UNREADABLE).
+  `check.sh` builds examples and smoke-runs `las_info`.
+- Fixed: EVLR length guards compared in an order that wrapped on
+  lengths near 2**64-1; `evlr_wrap.las` now correctly fails the
+  chain check instead of validating.
 - Hardened gates: betterleaks rev fixed (`v1.3.2` never existed;
   now `v1.8.0`, verified passing), codespell ignores Alire's
   `fulfilment` spelling, `*.pdf` gitignored so reference specs
