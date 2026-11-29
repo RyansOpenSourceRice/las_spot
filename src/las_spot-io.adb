@@ -1,4 +1,5 @@
 with Ada.Streams.Stream_IO;
+with Las_Spot.Extra_Bytes;
 
 package body Las_Spot.IO
   with SPARK_Mode => Off
@@ -546,7 +547,72 @@ is
           end loop;
        end if;
 
-       return True;
-    end Validate_File;
+        --  Extra Bytes: sum described bytes across every LASF_Spec
+        --  record-4 VLR and compare against the record's actual
+        --  trailing bytes. A proven over-description invalidates the
+        --  VLR (LAS 1.4-R15 section 4.3).
+        R.Extra_Ok := True;
+        if R.Vlr_Chain_Ok and R.Format_Ok and H.VLR_Count > 0 then
+           declare
+              Rec   : constant Natural :=
+                Natural (H.Point_Rec_Length);
+              Min   : constant Natural :=
+                Validate.Min_Record_Length (H.Point_Format);
+              Have  : constant Natural :=
+                (if Rec >= Min then Rec - Min else 0);
+              Total : Natural := 0;
+              Done  : Boolean := False;
+           begin
+              for I in 0 .. Natural (H.VLR_Count) - 1 loop
+                 declare
+                    V          : Vlr.Vlr_Header;
+                    Payload_At : Unsigned_64;
+                    Found      : Boolean;
+                    Len        : Natural;
+                    Count      : Natural;
+                    Cell       : Byte_Buffer (0 .. 191) := [others => 0];
+                    Got        : Natural;
+                    D          : Extra_Bytes.Descriptor;
+                 begin
+                    Locate_Vlr (Path, H, I, V, Payload_At, Found);
+                    exit when not Found;
+                    if V.User_Id = Vlr.Lasf_Spec_Id
+                      and then V.Record_Id = Vlr.Extra_Bytes_Record_Id
+                    then
+                       Len := Natural (V.Data_Length);
+                       if not Extra_Bytes.Payload_Complete (Len) then
+                          R.Extra_Ok := False;
+                          Done := True;
+                       else
+                          Count := Extra_Bytes.Descriptor_Count (Len);
+                          for J in 1 .. Count loop
+                             if not Read_Vlr_Data_Chunk
+                               (Path, H, I,
+                                Unsigned_64 ((J - 1) * 192), Cell, Got)
+                               or else Got /= 192
+                             then
+                                R.Extra_Ok := False;
+                                Done := True;
+                                exit;
+                             end if;
+                             D := Extra_Bytes.Parse (Cell);
+                             Total :=
+                               Total + Extra_Bytes.Described_Size (D);
+                             if Total > Have then
+                                R.Extra_Ok := False;
+                                Done := True;
+                                exit;
+                             end if;
+                          end loop;
+                       end if;
+                    end if;
+                    exit when Done;
+                 end;
+              end loop;
+           end;
+        end if;
+
+        return True;
+     end Validate_File;
 
 end Las_Spot.IO;

@@ -48,8 +48,18 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) (`Add
   reads: `Read_Points_Raw` (whole-point chunks), `Read_Vlr_Data_Chunk`
   / `Read_Evlr_Data_Chunk` (payload slices for gigabyte EVLRs),
   `File_Size`, `Points_That_Fit`. New `Validate_Tests` (valid file,
-  wire sizes, legacy/offset/fit negatives, LAZ compressors 2 and 0,
-  point + EVLR streaming reassembly). 25/25 passing, warning-free.
+   wire sizes, legacy/offset/fit negatives, LAZ compressors 2 and 0,
+   point + EVLR streaming reassembly). 25/25 passing, warning-free.
+- Slice 6 Extra Bytes: `Las_Spot.Extra_Bytes` (192-byte descriptors
+  per LAS 1.4-R15 section 4.3: data-type table, option bits,
+  scale/offset/no-data/min/max, undocumented-type byte counts).
+  `Validate_File` sums described bytes across record-4 VLRs and
+  trips `Extra_Ok` on proven over-description. 27/27 passing,
+  warning-free.
+- Hardened gates: betterleaks rev fixed (`v1.3.2` never existed;
+  now `v1.8.0`, verified passing), codespell ignores Alire's
+  `fulfilment` spelling, `*.pdf` gitignored so reference specs
+  (LAS/LAZ PDFs, kept beside the checkout) can never be committed.
 
 ### Fixed
 - `alire.toml` manifest validity: description <= 72 chars, email on

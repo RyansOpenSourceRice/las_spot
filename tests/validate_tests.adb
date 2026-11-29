@@ -3,6 +3,7 @@ with AUnit.Test_Cases; use AUnit.Test_Cases;
 with Interfaces; use Interfaces;
 with Las_Spot; use Las_Spot;
 with Las_Spot.Evlr;
+with Las_Spot.Extra_Bytes;
 with Las_Spot.Header;
 with Las_Spot.IO;
 with Las_Spot.Point_Format_0;
@@ -222,6 +223,131 @@ package body Validate_Tests is
       Assert (Validate.Points_Readable (R), "Uncompressed LAZ reads as LAS");
    end Check_Laz_Detected;
 
+   procedure Write_Eb_File
+     (Path      : String;
+      Rec       : Unsigned_16;
+      Data_Type : Unsigned_8;
+      Options   : Unsigned_8)
+   is
+      use Las_Spot.Vlr;
+      H    : Header.Public_Header := Sample_Header;
+      V    : constant Vlr_Header :=
+        (User_Id     => Lasf_Spec_Id,
+         Record_Id   => Extra_Bytes_Record_Id,
+         Data_Length => Extra_Bytes.Descriptor_Length,
+         Description => To_Description ("extra bytes"));
+      D    : constant Extra_Bytes.Descriptor :=
+        (Data_Type   => Data_Type,
+         Options     => Options,
+         Name        => To_Description ("echo width"),
+         No_Data_Raw => 0,
+         Min_Raw     => 0,
+         Max_Raw     => 0,
+         Scale       => 0.5,
+         Offset      => 0.0,
+         Description => To_Description ("test attr"));
+      VBuf : Byte_Buffer (0 .. Vlr.Header_Length - 1) := [others => 0];
+      PBuf : Byte_Buffer (0 .. Extra_Bytes.Descriptor_Length - 1) :=
+        [others => 0];
+   begin
+      H.VLR_Count := 1;
+      H.Offset_To_Points :=
+        Header.Header_Length + Vlr.Header_Length
+        + Extra_Bytes.Descriptor_Length;
+      H.Point_Format := 0;
+      H.Point_Rec_Length := Rec;
+      H.Legacy_Count := 0;
+      H.Legacy_By_Return := [others => 0];
+      H.Point_Count := 0;
+      H.By_Return := [others => 0];
+      Assert (Las_Spot.IO.Write_Header (Path, H), "EB header written");
+      Serialize (V, VBuf);
+      Assert (Las_Spot.IO.Write_Raw_At (Path, 375, VBuf), "EB VLR written");
+      Extra_Bytes.Serialize (D, PBuf);
+      Assert (Las_Spot.IO.Write_Raw_At (Path, 375 + 54, PBuf),
+        "EB payload written");
+   end Write_Eb_File;
+
+   procedure Check_Extra_Descriptor
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      use Las_Spot.Extra_Bytes;
+      D    : constant Descriptor :=
+        (Data_Type   => Float_Type,
+         Options     => No_Data_Bit or Scale_Bit,
+         Name        => To_Description ("echo width"),
+         No_Data_Raw => 16#7FF8_0000_0000_0000#,
+         Min_Raw     => 0,
+         Max_Raw     => 0,
+         Scale       => 0.5,
+         Offset      => 0.0,
+         Description => To_Description ("test attr"));
+      Buf  : Byte_Buffer (0 .. Descriptor_Length - 1) := [others => 0];
+      Back : Descriptor;
+   begin
+      Assert (Type_Size (Float_Type) = 4, "Float is 4 bytes");
+      Assert (Type_Size (Double_Type) = 8, "Double is 8 bytes");
+      Assert (Type_Size (11) = 0, "Deprecated types unmeasurable");
+      --  192 bytes per R15 section 4.3; pinned by the offsets below.
+      Serialize (D, Buf);
+      Back := Parse (Buf);
+      Assert (Back.Data_Type = Float_Type, "Type round-trips");
+      Assert (Description_Text (Back.Name) = "echo width",
+        "Name round-trips");
+      Assert (Has_No_Data (Back) and Has_Scale (Back), "Option bits set");
+      Assert (not Has_Min (Back) and not Has_Offset (Back),
+        "Option bits clear");
+      Assert (Back.No_Data_Raw = 16#7FF8_0000_0000_0000#,
+        "No-data bits round-trip");
+      Assert (Back.Scale = 0.5 and Back.Offset = 0.0,
+        "Scale/offset round-trip");
+      Assert (Described_Size (Back) = 4, "Float describes 4 bytes");
+      Assert (Undocumented_Size
+        ((Data_Type   => Undocumented_Type,
+          Options     => 7,
+          Name        => To_Description ("raw"),
+          No_Data_Raw => 0,
+          Min_Raw     => 0,
+          Max_Raw     => 0,
+          Scale       => 0.0,
+          Offset      => 0.0,
+          Description => To_Description ("u"))) = 7,
+        "Undocumented size rides in options");
+      Assert (Payload_Complete (384), "Two descriptors complete");
+      Assert (not Payload_Complete (100), "Short payload incomplete");
+   end Check_Extra_Descriptor;
+
+   procedure Check_Extra_Mismatch
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      use Las_Spot.Extra_Bytes;
+      Back : Header.Public_Header;
+      R    : Validate.Report;
+   begin
+      Write_Eb_File ("test_extra_bad.las", 20,
+        Float_Type, No_Data_Bit or Scale_Bit);
+      Assert (Las_Spot.IO.Validate_File ("test_extra_bad.las", Back, R),
+        "Validation ran");
+      Assert (not R.Extra_Ok, "Over-description trips Extra flag");
+      Assert (R.Length_Ok, "Length still fine in isolation");
+      Assert (not Validate.Is_Valid (R), "Mismatch fails validation");
+      Write_Eb_File ("test_extra_ok.las", 24,
+        Float_Type, No_Data_Bit or Scale_Bit);
+      Assert (Las_Spot.IO.Validate_File ("test_extra_ok.las", Back, R),
+        "Validation ran");
+      Assert (R.Extra_Ok, "Exact description passes");
+      Assert (Validate.Is_Valid (R), "Matching file valid");
+      Assert (Validate.Points_Readable (R), "Points readable");
+      Write_Eb_File ("test_extra_undoc.las", 24,
+        Undocumented_Type, 4);
+      Assert (Las_Spot.IO.Validate_File ("test_extra_undoc.las", Back, R),
+        "Validation ran");
+      Assert (R.Extra_Ok, "Undocumented bytes accounted");
+      Assert (Validate.Is_Valid (R), "Undocumented file valid");
+   end Check_Extra_Mismatch;
+
    procedure Check_Streaming_Points
      (T : in out AUnit.Test_Cases.Test_Case'Class)
    is
@@ -383,6 +509,8 @@ package body Validate_Tests is
       Register_Routine (T, Check_Offset_Too_Small'Access, "Small offset");
       Register_Routine (T, Check_Points_Dont_Fit'Access, "Oversized count");
       Register_Routine (T, Check_Laz_Detected'Access, "LAZ marker");
+      Register_Routine (T, Check_Extra_Descriptor'Access, "EB descriptor");
+      Register_Routine (T, Check_Extra_Mismatch'Access, "EB mismatch");
       Register_Routine (T, Check_Streaming_Points'Access, "Point streaming");
       Register_Routine (T, Check_Streaming_Evlr'Access, "EVLR streaming");
    end Register_Tests;

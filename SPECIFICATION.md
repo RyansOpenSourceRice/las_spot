@@ -8,6 +8,9 @@ LAS 1.4 (ASPRS R15) core, uncompressed:
 
 - Public header block read/write, VLR/EVLR passthrough.
 - Point Data Record Formats 0-10, including Extra Bytes VLRs.
+- Extra Bytes descriptors decoded (LASF_Spec / 4): type table,
+  option bits, scale/offset/no-data/min/max; a VLR describing more
+  bytes than points carry fails validation (R15 section 4.3).
 - Waveform packets (PDRF 4/5/9/10, 29 bytes) per LAZ 1.4 R1 App. A.
 - LAS 1.4 Domain Profile passthrough (no validation of profile semantics in v0.1).
 

@@ -57,6 +57,9 @@ is
       --  "no evidence of failure yet".
       Vlr_Chain_Ok  : Boolean;
       Evlr_Chain_Ok : Boolean;
+      --  No proven extra-bytes mismatch (R15: a VLR describing more
+      --  bytes than points carry is invalid). Refined by IO.
+      Extra_Ok      : Boolean;
       --  LAZ marker scan, refined by IO.Validate_File.
       Is_Laz         : Boolean;
       Laz_Info_Ok    : Boolean;
@@ -76,6 +79,7 @@ is
       Evlr_Offset_Ok => False,
       Vlr_Chain_Ok   => False,
       Evlr_Chain_Ok  => False,
+      Extra_Ok       => False,
       Is_Laz         => False,
       Laz_Info_Ok    => False,
       Laz_Compressor => Laz_Compressor_Unknown);
@@ -90,8 +94,9 @@ is
       and R.Points_Fit_Ok
       and R.Waveform_Ok
       and R.Evlr_Offset_Ok
-      and R.Vlr_Chain_Ok
-      and R.Evlr_Chain_Ok);
+       and R.Vlr_Chain_Ok
+       and R.Evlr_Chain_Ok
+       and R.Extra_Ok);
 
    --  Raw point readers are only meaningful for structurally valid
    --  files whose points are not compressed. A LAZ file with
