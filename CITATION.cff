@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: las_spot
+message: If you use this software, please cite it.
+type: software
+license: Apache-2.0
+repository-code: https://github.com/RyansOpenSourceRice/las_spot
+abstract: Independent Ada/SPARK library for point-cloud data compatible with publicly available LAS 1.4 format. Unofficial implementation.
+authors:
+  - given-names: Ryan
+    family-names: Glascock
+version: 0.1.0
+date-released: 2026-11-29
+keywords:
+  - las
+  - lidar
+  - point-cloud
+  - ada
+  - spark
+  - geospatial
+  - alire

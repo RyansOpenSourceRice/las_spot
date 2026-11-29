@@ -3,3 +3,18 @@
 
 # Ada Library Information
 *.ali
+
+# Alire / GPR build
+obj/
+lib/
+.alire/
+*.gpr~config/
+
+# GNATcov / proof artifacts
+*.gcov
+*.xcov/
+gnatprove/
+
+# Editors
+*~
+.vscode/

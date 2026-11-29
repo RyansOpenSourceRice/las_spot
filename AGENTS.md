@@ -1,0 +1,13 @@
+# AGENTS.md — las_spot
+
+This is the validated AI-guidance subset for this repo, plus agent behavior notes. `DESIGN.md` is the why, `SPECIFICATION.md` is the what.
+
+- Ada/SPARK Silver: `SPARK_Mode => On`, `gnatprove --mode=silver --level=2 --checks-as-errors=on`.
+- AUnit required alongside proof. E2E with real `.las` vectors wherever practical; unit-only needs a reason.
+- Alire crate at root, tagged releases, Alire-index ready. SemVer.
+- Pre-commit gate incl. Betterleaks + Codespell. SAST is OpenGrep. No Trivy/Nyx/Plumbline on this lib — reasons in `DESIGN.md`.
+- Library README is for importing devs: install, minimal example, API surface.
+- Neutral tool voice in shipped text. No personhood claims. First-name only Ryan, except `CITATION.cff` which carries the full name by operator direction.
+- Disclose assistance with `Co-authored-by:` naming the actual tool used.
+- Public API change = `SPECIFICATION.md` delta + `CHANGELOG.md` entry in the same change.
+- Never write code a library import already provides. No new schedules on shared runners.
