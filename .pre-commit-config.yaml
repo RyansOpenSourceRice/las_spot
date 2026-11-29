@@ -1,13 +1,13 @@
 repos:
   - repo: https://github.com/betterleaks/betterleaks
-    rev: v1.3.2
+    rev: v1.8.0
     hooks:
       - id: betterleaks
   - repo: https://github.com/codespell-project/codespell
     rev: v2.3.0
     hooks:
       - id: codespell
-        args: [-L, "LOD,crate"]
+        args: [-L, "LOD,crate,fulfilment"]
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
     hooks:

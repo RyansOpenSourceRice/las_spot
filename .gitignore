@@ -33,3 +33,7 @@ gnatprove/
 
 # Regenerable test-runner artifacts
 tests/*.las
+
+# Reference PDFs (e.g. the LAZ Specification) stay out of the repo;
+# they live beside the checkout or in /tmp and are cited by URL.
+*.pdf
