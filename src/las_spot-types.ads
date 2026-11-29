@@ -10,6 +10,21 @@ is
 
    type Byte_Buffer is array (Natural range <>) of Byte;
 
+   --  Fixed-width ASCII identifiers (VLR user IDs, descriptions).
+   --  Stored as bytes; padded with NUL on write, trimmed on read.
+   subtype User_Id is Byte_Buffer (0 .. 15);
+   subtype Description_32 is Byte_Buffer (0 .. 31);
+
+   function To_User_Id (Text : String) return User_Id
+     with Pre => Text'Length <= 16;
+
+   function User_Id_Text (Id : User_Id) return String;
+
+   function To_Description (Text : String) return Description_32
+     with Pre => Text'Length <= 32;
+
+   function Description_Text (D : Description_32) return String;
+
    function Get_U16 (Buf : Byte_Buffer; Off : Natural) return Unsigned_16
      with Pre => Buf'First <= Off
        and then Off < Natural'Last
@@ -32,6 +47,11 @@ is
 
    function Get_I8 (Buf : Byte_Buffer; Off : Natural) return Integer_8
      with Pre => Buf'First <= Off and then Off <= Buf'Last;
+
+   function Get_I16 (Buf : Byte_Buffer; Off : Natural) return Integer_16
+     with Pre => Buf'First <= Off
+       and then Off < Natural'Last
+       and then Off + 1 <= Buf'Last;
 
    function Get_F64 (Buf : Byte_Buffer; Off : Natural) return IEEE_Float_64
      with Pre => Buf'First <= Off
@@ -73,6 +93,12 @@ is
    procedure Put_I8
      (Buf : in out Byte_Buffer; Off : Natural; V : Integer_8)
      with Pre => Buf'First <= Off and then Off <= Buf'Last;
+
+   procedure Put_I16
+     (Buf : in out Byte_Buffer; Off : Natural; V : Integer_16)
+     with Pre => Buf'First <= Off
+       and then Off < Natural'Last
+       and then Off + 1 <= Buf'Last;
 
    procedure Put_F64
      (Buf : in out Byte_Buffer; Off : Natural; V : IEEE_Float_64)

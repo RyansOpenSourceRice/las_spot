@@ -4,6 +4,11 @@
 # Ada Library Information
 *.ali
 
+# Build output
+obj/
+lib/
+**/bin/
+
 # Alire / GPR build
 obj/
 lib/

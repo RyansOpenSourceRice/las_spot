@@ -1,0 +1,189 @@
+with Ada.Directories;
+with AUnit.Assertions; use AUnit.Assertions;
+with AUnit.Test_Cases; use AUnit.Test_Cases;
+with Interfaces; use Interfaces;
+with Las_Spot; use Las_Spot;
+with Las_Spot.Evlr;
+with Las_Spot.Header;
+with Las_Spot.IO;
+with Las_Spot.Point_Format_0;
+with Las_Spot.Types; use Las_Spot.Types;
+with Las_Spot.Vlr;
+
+package body Vlr_Tests is
+
+   overriding function Name (T : Test) return Message_String is
+      pragma Unreferenced (T);
+   begin
+      return Format ("VLR/EVLR tests");
+   end Name;
+
+   procedure Check_Vlr_Round_Trip
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      use Las_Spot.Vlr;
+      V   : constant Vlr_Header :=
+        (User_Id     => Lasf_Projection_Id,
+         Record_Id   => GeoTiff_Directory_Tag,
+         Data_Length => 100,
+         Description => To_Description ("GeoTIFF dir"));
+      Buf : Byte_Buffer (0 .. Header_Length - 1) := [others => 0];
+      Back : Vlr_Header;
+   begin
+      Serialize (V, Buf);
+      Back := Parse (Buf);
+      Assert (Is_Projection (Back), "Projection user ID recognized");
+      Assert (Is_GeoTiff (Back), "GeoTIFF record recognized");
+      Assert (Back.Data_Length = 100, "Data length round-trip");
+      Assert (User_Id_Text (Back.User_Id) = "LASF_Projection",
+        "User ID text round-trip");
+      Assert (Next_Offset (375, 100) = 375 + 54 + 100,
+        "VLR offset math");
+   end Check_Vlr_Round_Trip;
+
+   procedure Check_Evlr_Round_Trip
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      use Las_Spot.Evlr;
+      V   : constant Evlr_Header :=
+        (User_Id     => To_User_Id ("LASF_Spec"),
+         Record_Id   => 4,
+         Data_Length => 16#1_0000_0000#,
+         Description => To_Description ("Extra bytes"));
+      Buf : Byte_Buffer (0 .. Header_Length - 1) := [others => 0];
+      Back : Evlr_Header;
+   begin
+      Serialize (V, Buf);
+      Back := Parse (Buf);
+      Assert (Back.Data_Length = 16#1_0000_0000#,
+        "64-bit EVLR length round-trip");
+      Assert (Next_Offset (1_000, Back.Data_Length)
+        = 1_000 + 60 + 16#1_0000_0000#,
+        "EVLR offset math");
+   end Check_Evlr_Round_Trip;
+
+   procedure Check_E2E_Vlr_Points
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      use Las_Spot.Header;
+      use Las_Spot.Point_Format_0;
+      use Las_Spot.Vlr;
+      --  Layout: header(375) + VLR0(54) + payload(100)
+      --          + VLR1(54) + point0(20) + point1(20).
+      Points_At : constant Unsigned_64 := 375 + 54 + 100 + 54;
+      Path      : constant String := "test_e2e_vlr.las";
+      H         : constant Public_Header :=
+        (File_Source_Id   => 0,
+         Global_Encoding  => 0,
+         Project_Guid     => [others => 0],
+         Version_Major    => 1,
+         Version_Minor    => 4,
+         System_Id        => [others => ' '],
+         Gen_Software     => [others => ' '],
+         Creation_Day     => 1,
+         Creation_Year    => 2026,
+         Header_Size      => Las_Spot.Header.Header_Length,
+         Offset_To_Points => Unsigned_32 (Points_At),
+         VLR_Count        => 2,
+         Point_Format     => 0,
+         Point_Rec_Length => Record_Length,
+         Legacy_Count     => 2,
+         Legacy_By_Return => [others => 0],
+         X_Scale => 0.01, Y_Scale => 0.01, Z_Scale => 0.01,
+         X_Offset => 0.0, Y_Offset => 0.0, Z_Offset => 0.0,
+         X_Max => 1.0, X_Min => 0.0,
+         Y_Max => 1.0, Y_Min => 0.0,
+         Z_Max => 1.0, Z_Min => 0.0,
+         Waveform_Offset => 0,
+         EVLR_Offset => 0,
+         EVLR_Count => 0,
+         Point_Count => 2,
+         By_Return => [others => 0]);
+      V0 : constant Vlr_Header :=
+        (User_Id     => Lasf_Projection_Id,
+         Record_Id   => GeoTiff_Directory_Tag,
+         Data_Length => 100,
+         Description => To_Description ("t0"));
+      V1 : constant Vlr_Header :=
+        (User_Id     => Lasf_Spec_Id,
+         Record_Id   => Extra_Bytes_Record_Id,
+         Data_Length => 0,
+         Description => To_Description ("t1"));
+      Vlr_Buf : Byte_Buffer (0 .. Vlr.Header_Length - 1);
+      Pad     : constant Byte_Buffer (0 .. 99) := [others => 0];
+      P0      : constant Point_0 :=
+        (X => 10, Y => 20, Z => 30, Intensity => 1,
+         Flags => 0, Classification => 2, Scan_Angle => 0,
+         User_Data => 0, Source_Id => 0);
+      P1      : constant Point_0 :=
+        (X => -10, Y => -20, Z => -30, Intensity => 2,
+         Flags => 0, Classification => 2, Scan_Angle => 0,
+         User_Data => 0, Source_Id => 0);
+      Pt_Buf  : Byte_Buffer (0 .. Record_Length - 1);
+      Got_V   : Vlr_Header;
+      Got_H   : Public_Header;
+      Got_Pt  : Byte_Buffer (0 .. Record_Length - 1);
+   begin
+      Assert (Las_Spot.IO.Write_Header (Path, H), "Write header");
+      Vlr.Serialize (V0, Vlr_Buf);
+      Assert (Las_Spot.IO.Write_Raw_At (Path, 375, Vlr_Buf), "Write VLR0");
+      Assert (Las_Spot.IO.Write_Raw_At (Path, 375 + 54, Pad),
+        "Write payload");
+      Vlr.Serialize (V1, Vlr_Buf);
+      Assert (Las_Spot.IO.Write_Raw_At (Path, 375 + 54 + 100, Vlr_Buf),
+        "Write VLR1");
+      Serialize (P0, Pt_Buf);
+      Assert (Las_Spot.IO.Write_Point_Raw (Path, H, 0, Pt_Buf),
+        "Write point 0");
+      Serialize (P1, Pt_Buf);
+      Assert (Las_Spot.IO.Write_Point_Raw (Path, H, 1, Pt_Buf),
+        "Write point 1");
+
+      Assert (Las_Spot.IO.Read_Header (Path, Got_H), "Read header");
+      Assert (Got_H.VLR_Count = 2, "VLR count survives");
+      Assert (Las_Spot.IO.Read_Vlr_Header (Path, Got_H, 0, Got_V),
+        "Walk to VLR0");
+      Assert (Is_GeoTiff (Got_V), "VLR0 is GeoTIFF");
+      Assert (Las_Spot.IO.Read_Vlr_Header (Path, Got_H, 1, Got_V),
+        "Walk to VLR1");
+      Assert (Got_V.Record_Id = Extra_Bytes_Record_Id, "VLR1 record ID");
+      declare
+         Dummy_V : Vlr_Header;
+      begin
+         Assert (not Las_Spot.IO.Read_Vlr_Header (Path, Got_H, 2, Dummy_V),
+           "VLR index 2 rejected");
+      end;
+      Assert (Las_Spot.IO.Read_Point_Raw (Path, Got_H, 0, Got_Pt),
+        "Read point 0");
+      Assert (Las_Spot.Point_Format_0.Parse (Got_Pt).X = 10, "Point 0 X");
+      Assert (Las_Spot.IO.Read_Point_Raw (Path, Got_H, 1, Got_Pt),
+        "Read point 1");
+      Assert (Las_Spot.Point_Format_0.Parse (Got_Pt).X = -10, "Point 1 X");
+      Assert (not Las_Spot.IO.Read_Point_Raw (Path, Got_H, 2, Got_Pt),
+        "Point index 2 rejected");
+      Ada.Directories.Delete_File (Path);
+   end Check_E2E_Vlr_Points;
+
+   overriding procedure Register_Tests (T : in out Test) is
+      use Registration;
+   begin
+      Register_Routine (T, Check_Vlr_Round_Trip'Access, "VLR round-trip");
+      Register_Routine
+        (T, Check_Evlr_Round_Trip'Access, "EVLR round-trip");
+      Register_Routine
+        (T, Check_E2E_Vlr_Points'Access, "E2E VLR + points");
+   end Register_Tests;
+
+   function Suite return AUnit.Test_Suites.Access_Test_Suite is
+      use AUnit.Test_Suites;
+      Result : constant Access_Test_Suite := New_Suite;
+      pragma Warnings (Off, "use of an anonymous access type allocator");
+   begin
+      Result.Add_Test (new Test);
+      return Result;
+   end Suite;
+
+end Vlr_Tests;

@@ -9,6 +9,10 @@ is
      (Source => Integer_32, Target => Unsigned_32);
    function U8_To_I8 is new Ada.Unchecked_Conversion
      (Source => Unsigned_8, Target => Integer_8);
+   function U16_To_I16 is new Ada.Unchecked_Conversion
+     (Source => Unsigned_16, Target => Integer_16);
+   function I16_To_U16 is new Ada.Unchecked_Conversion
+     (Source => Integer_16, Target => Unsigned_16);
    function I8_To_U8 is new Ada.Unchecked_Conversion
      (Source => Integer_8, Target => Unsigned_8);
    function U64_To_F64 is new Ada.Unchecked_Conversion
@@ -16,8 +20,7 @@ is
    function F64_To_U64 is new Ada.Unchecked_Conversion
      (Source => IEEE_Float_64, Target => Unsigned_64);
 
-   function Get_U16 (Buf : Byte_Buffer; Off : Natural) return Unsigned_16 is
-   begin
+   function Get_U16 (Buf : Byte_Buffer; Off : Natural) return Unsigned_16 is   begin
       return Unsigned_16 (Buf (Off))
         or Shift_Left (Unsigned_16 (Buf (Off + 1)), 8);
    end Get_U16;
@@ -51,6 +54,11 @@ is
    begin
       return U8_To_I8 (Buf (Off));
    end Get_I8;
+
+   function Get_I16 (Buf : Byte_Buffer; Off : Natural) return Integer_16 is
+   begin
+      return U16_To_I16 (Get_U16 (Buf, Off));
+   end Get_I16;
 
    function Get_F64 (Buf : Byte_Buffer; Off : Natural) return IEEE_Float_64 is
    begin
@@ -120,6 +128,13 @@ is
       Buf (Off) := I8_To_U8 (V);
    end Put_I8;
 
+   procedure Put_I16
+     (Buf : in out Byte_Buffer; Off : Natural; V : Integer_16)
+   is
+   begin
+      Put_U16 (Buf, Off, I16_To_U16 (V));
+   end Put_I16;
+
    procedure Put_F64
      (Buf : in out Byte_Buffer; Off : Natural; V : IEEE_Float_64)
    is
@@ -145,5 +160,56 @@ is
          Idx := Idx + 1;
       end loop;
    end Put_Chars;
+
+   function To_User_Id (Text : String) return User_Id is
+      Result : User_Id := [others => 0];
+   begin
+      for I in Text'Range loop
+         exit when I - Text'First > 15;
+         Result (I - Text'First) := Character'Pos (Text (I));
+      end loop;
+      return Result;
+   end To_User_Id;
+
+   function Trimmed (Buf : Byte_Buffer) return String is
+      Last : Integer := -1;
+   begin
+      for I in Buf'Range loop
+         if Buf (I) /= 0 and Buf (I) /= Character'Pos (' ') then
+            Last := I;
+         end if;
+      end loop;
+      if Last < Buf'First then
+         return "";
+      end if;
+      declare
+         Result : String (1 .. Last - Buf'First + 1);
+      begin
+         for I in Buf'First .. Last loop
+            Result (I - Buf'First + 1) := Character'Val (Buf (I));
+         end loop;
+         return Result;
+      end;
+   end Trimmed;
+
+   function User_Id_Text (Id : User_Id) return String is
+   begin
+      return Trimmed (Id);
+   end User_Id_Text;
+
+   function To_Description (Text : String) return Description_32 is
+      Result : Description_32 := [others => 0];
+   begin
+      for I in Text'Range loop
+         exit when I - Text'First > 31;
+         Result (I - Text'First) := Character'Pos (Text (I));
+      end loop;
+      return Result;
+   end To_Description;
+
+   function Description_Text (D : Description_32) return String is
+   begin
+      return Trimmed (D);
+   end Description_Text;
 
 end Las_Spot.Types;
