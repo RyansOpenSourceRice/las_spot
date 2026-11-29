@@ -8,6 +8,7 @@ abstract: Independent Ada/SPARK library for point-cloud data compatible with pub
 authors:
   - given-names: Ryan
     family-names: Glascock
+    email: ryansopensourcerice@yahoo.com
 version: 0.1.0
 date-released: 2026-11-29
 keywords:

@@ -5,7 +5,7 @@ licenses = "Apache-2.0"
 website = "https://github.com/RyansOpenSourceRice/las_spot"
 
 authors = ["Ryan Glascock"]
-maintainers = ["Ryan Glascock <43384871+RyansOpenSourceRice@users.noreply.github.com>"]
+maintainers = ["Ryan Glascock <ryansopensourcerice@yahoo.com>"]
 
 [configuration]
 # alire.toml is the source of truth for package metadata.
