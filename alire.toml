@@ -1,12 +1,11 @@
 name = "las_spot"
-description = "Independent Ada/SPARK library for point-cloud data compatible with publicly available LAS 1.4 format"
+description = "LAS 1.4 point-cloud I/O in Ada/SPARK"
 version = "0.1.0"
 licenses = "Apache-2.0"
 website = "https://github.com/RyansOpenSourceRice/las_spot"
-tag = "v0.1.0"
 
 authors = ["Ryan Glascock"]
-maintainers = ["Ryan Glascock"]
+maintainers = ["Ryan Glascock <43384871+RyansOpenSourceRice@users.noreply.github.com>"]
 
 [configuration]
 # alire.toml is the source of truth for package metadata.

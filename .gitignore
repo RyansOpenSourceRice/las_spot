@@ -15,6 +15,13 @@ lib/
 *.xcov/
 gnatprove/
 
+# Alire deployment dirs (keep lockfiles for reproducible solutions)
+**/alire/*
+!**/alire/*.lock
+
+# Alire generated build configuration
+**/config/
+
 # Editors
 *~
 .vscode/
