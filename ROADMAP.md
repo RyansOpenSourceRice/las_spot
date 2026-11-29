@@ -10,13 +10,15 @@ Living direction doc. Updated as part of the change that shifts direction.
 - Extra Bytes VLR decoding (LASF_Spec / 4) + mismatch invalidation.
 - Streaming reads: multi-point chunks, VLR/EVLR payload slices.
 - LAZ-marker detection (`laszip encoded`/22204 + compressor); no decoding.
+- WKT payload views (LASF_Projection 2111/2112) + CRS coherence
+  validation (single-WKT rule, PDRF 6-10 require the WKT bit).
+- Fuzz corpus (`fuzz/seeds`, 13 malformed shapes) + no-raise harness.
 - Alire publish-ready metadata, tagged `v0.1.0`.
 
 ## Next
 
 - `laz_spot` sibling: LAZ 1.4 chunk/layer decode on top of `las_spot`, per OGC 24-070r1.
   Item layouts + chunk-table format already captured from LAZ 1.4 R1.
-- Fuzz corpus for malformed `.las`.
 
 ## Non-goals
 

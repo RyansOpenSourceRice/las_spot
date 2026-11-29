@@ -2,7 +2,7 @@ with AUnit; use AUnit;
 with AUnit.Test_Cases;
 with AUnit.Test_Suites;
 
---  Whole-file validation + streaming chunk reads.
+--  Whole-file validation + streaming chunk reads + Extra Bytes.
 --  All vectors hand-built; no real LiDAR data, no secrets.
 package Validate_Tests is
 

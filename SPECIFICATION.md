@@ -12,6 +12,9 @@ LAS 1.4 (ASPRS R15) core, uncompressed:
   option bits, scale/offset/no-data/min/max; a VLR describing more
   bytes than points carry fails validation (R15 section 4.3).
 - Waveform packets (PDRF 4/5/9/10, 29 bytes) per LAZ 1.4 R1 App. A.
+- WKT payload views (LASF_Projection 2111/2112, R15 section 3.2):
+  text, keyword, bracket balance, known-CRS keywords. CRS decoding
+  itself is out of scope; the bytes are what we vouch for.
 - LAS 1.4 Domain Profile passthrough (no validation of profile semantics in v0.1).
 
 References: ASPRS LAS 1.4-R15; LAZ Specification 1.4 R1 (rapidlasso,
@@ -23,9 +26,16 @@ Out of scope: LAZ compression (see `laz_spot`), reprojection, rendering.
 ## Contracts
 
 - All public packages `SPARK_Mode => On`.
-- Malformed input returns typed errors, never raises unhandled exceptions across the API boundary.
 - Byte layout matches LAS 1.4-R15 little-endian structs. Round-trip `read->write` is bit-identical for supported formats.
 - `gnatprove --mode=silver` clean. AUnit + E2E vector tests on every change.
+- Malformed input returns typed errors (`False`), never raises
+  unhandled exceptions across the API boundary. The `fuzz/seeds`
+  corpus (13 malformed shapes) plus `Fuzz_Tests` pins this: every
+  public reader over every seed must answer `True`/`False`.
+- `Validate_File` additionally checks Global Encoding reserved bits
+  and waveform-location exclusivity, and CRS coherence (at most one
+  WKT (E)VLR; PDRF 6-10 require the WKT bit; a set WKT bit promises
+  exactly one WKT (E)VLR).
 - Validation: `IO.Validate_File` runs the full structural check; the
   verdict is `Validate.Is_Valid`, not the Boolean return (which only
   signals that validation ran). Raw point access requires

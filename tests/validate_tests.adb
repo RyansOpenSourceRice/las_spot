@@ -10,6 +10,7 @@ with Las_Spot.Point_Format_0;
 with Las_Spot.Types; use Las_Spot.Types;
 with Las_Spot.Validate;
 with Las_Spot.Vlr;
+with Las_Spot.Wkt;
 
 package body Validate_Tests is
 
@@ -464,41 +465,75 @@ package body Validate_Tests is
       Assert (not Wire_Size (4, 56), "Short format-4 record rejected");
    end Check_Wire_Sizes;
 
-   function Wire_Size (Format : Unsigned_8; Rec : Unsigned_16) return Boolean
-   is
-      Path : constant String := "test_wire.las";
-      H    : Header.Public_Header := Sample_Header;
-      Back : Header.Public_Header;
-      R    : Validate.Report;
-      One  : constant Byte_Buffer (0 .. 255) := [others => 0];
-      Bytes : Unsigned_64;
-   begin
-      H.Point_Format := Format;
-      H.Point_Rec_Length := Rec;
-      H.Offset_To_Points := Header.Header_Length;
-      H.Point_Count := 1;
-      H.Legacy_Count := 1;
-      H.Legacy_By_Return := [1, 0, 0, 0, 0];
-      H.By_Return := [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-      if not Las_Spot.IO.Write_Header (Path, H) then
-         return False;
-      end if;
-      if not Las_Spot.IO.Write_Point_Raw
-        (Path, H, 0, One (0 .. Natural (Rec) - 1))
-      then
-         return False;
-      end if;
-      if not Las_Spot.IO.File_Size (Path, Bytes) then
-         return False;
-      end if;
-      if Bytes /= 375 + Unsigned_64 (Rec) then
-         return False;
-      end if;
-      if not Las_Spot.IO.Validate_File (Path, Back, R) then
-         return False;
-      end if;
-      return Validate.Is_Valid (R);
-   end Wire_Size;
+    function Wire_Size (Format : Unsigned_8; Rec : Unsigned_16) return Boolean
+    is
+       --  PDRF 6-10 require a WKT CRS (R15 Table 2), so those wire
+       --  files carry a minimal WKT VLR to stay fully valid.
+       Need_Wkt  : constant Boolean := Format >= 6;
+       Wkt_Pay   : constant Natural := (if Need_Wkt then 12 else 0);
+       Vlr_Bytes : constant Natural :=
+         (if Need_Wkt then Vlr.Header_Length + Wkt_Pay else 0);
+       Points_At : constant Unsigned_64 :=
+         375 + Unsigned_64 (Vlr_Bytes);
+       Path : constant String := "test_wire.las";
+       H    : Header.Public_Header := Sample_Header;
+       Back : Header.Public_Header;
+       R    : Validate.Report;
+       One  : constant Byte_Buffer (0 .. 255) := [others => 0];
+       Bytes : Unsigned_64;
+    begin
+       H.Point_Format := Format;
+       H.Point_Rec_Length := Rec;
+       H.Offset_To_Points := Unsigned_32 (Points_At);
+       H.Point_Count := 1;
+       H.Legacy_Count := 1;
+       H.Legacy_By_Return := [1, 0, 0, 0, 0];
+       H.By_Return := [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+       if Need_Wkt then
+          H.VLR_Count := 1;
+          H.Global_Encoding :=
+            H.Global_Encoding + Wkt.Wkt_Encoding_Bit;
+       end if;
+       if not Las_Spot.IO.Write_Header (Path, H) then
+          return False;
+       end if;
+       if Need_Wkt then
+          declare
+             V : constant Vlr.Vlr_Header :=
+               (User_Id     => Vlr.Lasf_Projection_Id,
+                Record_Id   => Vlr.Wkt_Record_Id,
+                Data_Length => Unsigned_16 (Wkt_Pay),
+                Description => To_Description ("crs"));
+             VBuf : Byte_Buffer (0 .. Vlr.Header_Length - 1) :=
+               [others => 0];
+             WPay : constant Byte_Buffer (0 .. 11) :=
+               [71, 69, 79, 71, 67, 83, 91, 34, 120, 34, 93, 0];
+          begin
+             Vlr.Serialize (V, VBuf);
+             if not Las_Spot.IO.Write_Raw_At (Path, 375, VBuf) then
+                return False;
+             end if;
+             if not Las_Spot.IO.Write_Raw_At (Path, 375 + 54, WPay) then
+                return False;
+             end if;
+          end;
+       end if;
+       if not Las_Spot.IO.Write_Point_Raw
+         (Path, H, 0, One (0 .. Natural (Rec) - 1))
+       then
+          return False;
+       end if;
+       if not Las_Spot.IO.File_Size (Path, Bytes) then
+          return False;
+       end if;
+       if Bytes /= Points_At + Unsigned_64 (Rec) then
+          return False;
+       end if;
+       if not Las_Spot.IO.Validate_File (Path, Back, R) then
+          return False;
+       end if;
+       return Validate.Is_Valid (R);
+    end Wire_Size;
 
    overriding procedure Register_Tests (T : in out Test) is
       use Registration;

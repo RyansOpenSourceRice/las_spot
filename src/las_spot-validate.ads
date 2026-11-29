@@ -53,6 +53,13 @@ is
       Points_Fit_Ok  : Boolean;
       Waveform_Ok    : Boolean;
       Evlr_Offset_Ok : Boolean;
+      --  Global Encoding: reserved bits clear, waveform location
+      --  bits mutually exclusive (R15 section 2.2 / Table 3).
+      Encoding_Ok    : Boolean;
+      --  CRS coherence: at most one WKT (E)VLR; PDRF 6-10 require
+      --  the WKT bit; a set WKT bit promises exactly one WKT (E)VLR
+      --  (R15 section 2.2, Table 2). Refined by IO (needs the walks).
+      Crs_Ok         : Boolean;
       --  Refined by IO.Validate_File (chain walk); True here means
       --  "no evidence of failure yet".
       Vlr_Chain_Ok  : Boolean;
@@ -77,6 +84,8 @@ is
       Points_Fit_Ok  => False,
       Waveform_Ok    => False,
       Evlr_Offset_Ok => False,
+      Encoding_Ok    => False,
+      Crs_Ok         => False,
       Vlr_Chain_Ok   => False,
       Evlr_Chain_Ok  => False,
       Extra_Ok       => False,
@@ -94,6 +103,8 @@ is
       and R.Points_Fit_Ok
       and R.Waveform_Ok
       and R.Evlr_Offset_Ok
+      and R.Encoding_Ok
+      and R.Crs_Ok
        and R.Vlr_Chain_Ok
        and R.Evlr_Chain_Ok
        and R.Extra_Ok);

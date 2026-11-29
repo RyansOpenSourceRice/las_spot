@@ -54,8 +54,16 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com/) (`Add
   per LAS 1.4-R15 section 4.3: data-type table, option bits,
   scale/offset/no-data/min/max, undocumented-type byte counts).
   `Validate_File` sums described bytes across record-4 VLRs and
-  trips `Extra_Ok` on proven over-description. 27/27 passing,
-  warning-free.
+   trips `Extra_Ok` on proven over-description. 27/27 passing,
+   warning-free.
+- Slice 7 WKT + fuzz: `Las_Spot.Wkt` (LASF_Projection 2111/2112
+  payload text, upper-cased keyword, quote-aware bracket balance,
+  known WKT 1/WKT 2 CRS roots; R15 section 3.2). `Validate` gains
+  `Encoding_Ok` (reserved bits clear, waveform bits exclusive) and
+  `Crs_Ok` (single-WKT rule, PDRF 6-10 require the WKT bit, set bit
+  promises one WKT record). New `fuzz/` corpus: deterministic
+  `mkseeds.py` + 13 malformed seeds + `Fuzz_Tests` no-raise harness.
+  30/30 passing, warning-free.
 - Hardened gates: betterleaks rev fixed (`v1.3.2` never existed;
   now `v1.8.0`, verified passing), codespell ignores Alire's
   `fulfilment` spelling, `*.pdf` gitignored so reference specs

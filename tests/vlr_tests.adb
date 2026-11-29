@@ -8,8 +8,11 @@ with Las_Spot.Geo_Tiff;
 with Las_Spot.Header;
 with Las_Spot.IO;
 with Las_Spot.Point_Format_0;
+with Las_Spot.Point_Format_6;
 with Las_Spot.Types; use Las_Spot.Types;
+with Las_Spot.Validate;
 with Las_Spot.Vlr;
+with Las_Spot.Wkt;
 
 package body Vlr_Tests is
 
@@ -240,6 +243,142 @@ package body Vlr_Tests is
       Ada.Directories.Delete_File (Path);
    end Check_E2E_Vlr_Points;
 
+   procedure Check_Wkt_Text
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      use Las_Spot.Wkt;
+      Sample : constant String :=
+        "GEOGCS[""GCS_WGS_1984"",DATUM[""D_WGS_1984"","
+        & "SPHEROID[""WGS_1984"",6378137.0,298.257223563]],"
+        & "PRIMEM[""Greenwich"",0.0],UNIT[""Degree"",0.0174532925199433]]";
+      Full   : Byte_Buffer (0 .. 199) := [others => 0];
+      Bare   : Byte_Buffer (0 .. 5) := [others => 0];
+   begin
+      for I in Sample'Range loop
+         Full (I - Sample'First) := Character'Pos (Sample (I));
+      end loop;
+      Assert (Text (Full (0 .. Sample'Length)) = Sample,
+        "NUL-terminated text");
+      Assert (Text (Full (0 .. Sample'Length - 1)) = Sample,
+        "Missing terminator tolerated");
+      Assert (Keyword (Sample) = "GEOGCS", "Keyword extracted");
+      Assert (Keyword ("") = "", "Empty keyword");
+      Assert (Balanced (Sample), "Sample balances");
+      Assert (Known_Crs_Keyword (Sample), "GEOGCS known");
+      Assert (Known_Crs_Keyword ("PROJCRS[""x""]"), "PROJCRS known");
+      Assert (not Known_Crs_Keyword ("LOCAL_CS[""x""]"),
+        "LOCAL_CS unknown");
+      Assert (not Balanced (Sample (Sample'First .. Sample'Last - 1)),
+        "Dropped bracket detected");
+      Assert (Balanced ("GEOGCS[""A[B""]"), "Quoted bracket ignored");
+      Bare := [71, 69, 79, 0, 0, 0];
+      Assert (Text (Bare) = "GEO", "Interior NUL ends text");
+   end Check_Wkt_Text;
+
+   procedure Check_E2E_Wkt
+     (T : in out AUnit.Test_Cases.Test_Case'Class)
+   is
+      pragma Unreferenced (T);
+      use Las_Spot.Header;
+      use Las_Spot.Vlr;
+      use Las_Spot.Wkt;
+      Sample : constant String :=
+        "GEOGCS[""GCS_WGS_1984"",DATUM[""D_WGS_1984"","
+        & "SPHEROID[""WGS_1984"",6378137.0,298.257223563]],"
+        & "PRIMEM[""Greenwich"",0.0],UNIT[""Degree"",0.0174532925199433]]";
+      Pay_Len : constant Natural := Sample'Length + 1;
+      Path    : constant String := "test_e2e_wkt.las";
+      H       : Public_Header :=
+        (File_Source_Id   => 0,
+         Global_Encoding  => Wkt_Encoding_Bit,
+         Project_Guid     => [others => 0],
+         Version_Major    => 1,
+         Version_Minor    => 4,
+         System_Id        => [others => ' '],
+         Gen_Software     => [others => ' '],
+         Creation_Day     => 1,
+         Creation_Year    => 2026,
+         Header_Size      => Las_Spot.Header.Header_Length,
+         Offset_To_Points => 375 + 54 + Unsigned_32 (Pay_Len),
+         VLR_Count        => 1,
+         Point_Format     => 6,
+         Point_Rec_Length =>
+           Las_Spot.Point_Format_6.Record_Length,
+         Legacy_Count     => 0,
+         Legacy_By_Return => [others => 0],
+         X_Scale => 0.01, Y_Scale => 0.01, Z_Scale => 0.01,
+         X_Offset => 0.0, Y_Offset => 0.0, Z_Offset => 0.0,
+         X_Max => 1.0, X_Min => 0.0,
+         Y_Max => 1.0, Y_Min => 0.0,
+         Z_Max => 1.0, Z_Min => 0.0,
+         Waveform_Offset => 0,
+         EVLR_Offset => 0,
+         EVLR_Count => 0,
+         Point_Count => 0,
+         By_Return => [others => 0]);
+      V    : constant Vlr_Header :=
+        (User_Id     => Lasf_Projection_Id,
+         Record_Id   => Wkt_Record_Id,
+         Data_Length => Unsigned_16 (Pay_Len),
+         Description => To_Description ("WGS 84"));
+      Vm   : constant Vlr_Header :=
+        (User_Id     => Lasf_Projection_Id,
+         Record_Id   => Math_Transform_Record_Id,
+         Data_Length => 0,
+         Description => To_Description ("mt"));
+      VBuf : Byte_Buffer (0 .. Vlr.Header_Length - 1) :=
+        [others => 0];
+      Pay  : Byte_Buffer (0 .. 255) := [others => 0];
+      Got  : Byte_Buffer (0 .. 255) := [others => 0];
+      Back : Public_Header;
+      R    : Validate.Report;
+   begin
+      Assert (Uses_Wkt (H.Global_Encoding), "WKT bit detected");
+      Assert (Is_Coordinate_System (V), "2112 recognized");
+      Assert (Is_Wkt (V), "2112 is WKT");
+      Assert (not Is_Math_Transform (V), "2112 is not math transform");
+      Assert (Is_Math_Transform (Vm), "2111 recognized");
+      for I in Sample'Range loop
+         Pay (I - Sample'First) := Character'Pos (Sample (I));
+      end loop;
+      Assert (Las_Spot.IO.Write_Header (Path, H), "Header written");
+      Serialize (V, VBuf);
+      Assert (Las_Spot.IO.Write_Raw_At (Path, 375, VBuf),
+        "WKT VLR written");
+      Assert (Las_Spot.IO.Write_Raw_At
+        (Path, 375 + 54, Pay (0 .. Pay_Len - 1)), "WKT payload written");
+      Assert (Las_Spot.IO.Read_Vlr_Data
+        (Path, H, 0, Got (0 .. Pay_Len - 1)), "WKT payload read");
+      Assert (Text (Got (0 .. Pay_Len - 1)) = Sample, "WKT text intact");
+      Assert (Known_Crs_Keyword (Text (Got (0 .. Pay_Len - 1))),
+        "WKT keyword known");
+      Assert (Las_Spot.IO.Validate_File (Path, Back, R),
+        "Validation ran");
+      Assert (Validate.Is_Valid (R), "WKT file valid");
+      Assert (R.Crs_Ok, "CRS coherent");
+      --  A second WKT (E)VLR is a file error (R15 section 2.2).
+      H.VLR_Count := 2;
+      H.Offset_To_Points :=
+        375 + 2 * 54 + 2 * Unsigned_32 (Pay_Len);
+      Assert (Las_Spot.IO.Write_Header (Path, H), "Header rewritten");
+      Assert (Las_Spot.IO.Write_Raw_At (Path, 375, VBuf),
+        "First WKT VLR written");
+      Assert (Las_Spot.IO.Write_Raw_At (Path, 375 + 54,
+        Pay (0 .. Pay_Len - 1)), "First payload written");
+      Assert (Las_Spot.IO.Write_Raw_At
+        (Path, 375 + 54 + Unsigned_64 (Pay_Len), VBuf),
+        "Second WKT VLR written");
+      Assert (Las_Spot.IO.Write_Raw_At
+        (Path, 375 + 2 * 54 + Unsigned_64 (Pay_Len),
+         Pay (0 .. Pay_Len - 1)), "Second payload written");
+      Assert (Las_Spot.IO.Validate_File (Path, Back, R),
+        "Validation ran");
+      Assert (not R.Crs_Ok, "Double WKT trips CRS flag");
+      Assert (not Validate.Is_Valid (R), "Double WKT fails");
+      Ada.Directories.Delete_File (Path);
+   end Check_E2E_Wkt;
+
    overriding procedure Register_Tests (T : in out Test) is
       use Registration;
    begin
@@ -247,6 +386,8 @@ package body Vlr_Tests is
       Register_Routine (T, Check_Geo_Keys'Access, "GeoTIFF keys");
       Register_Routine
         (T, Check_Geo_Doubles_Ascii'Access, "GeoTIFF doubles+ASCII");
+      Register_Routine (T, Check_Wkt_Text'Access, "WKT text");
+      Register_Routine (T, Check_E2E_Wkt'Access, "E2E WKT");
       Register_Routine
         (T, Check_Evlr_Round_Trip'Access, "EVLR round-trip");
       Register_Routine

@@ -40,6 +40,10 @@ is
       R.Waveform_Ok :=
         H.Waveform_Offset = 0 or else H.Waveform_Offset < File_Size;
 
+      R.Encoding_Ok :=
+        (H.Global_Encoding and 16#FFE0#) = 0
+        and then (H.Global_Encoding and 16#0006#) /= 16#0006#;
+
       if H.EVLR_Count = 0 then
          R.Evlr_Offset_Ok := H.EVLR_Offset = 0;
       elsif H.EVLR_Offset < Off then
@@ -48,10 +52,12 @@ is
          R.Evlr_Offset_Ok := H.EVLR_Offset <= File_Size;
       end if;
 
-      --  Chain walk + Extra Bytes scan belong to IO.Validate_File.
+      --  Chain walk, CRS coherence and Extra Bytes scan belong to
+      --  IO.Validate_File; optimistic here, refined there.
       R.Vlr_Chain_Ok := True;
       R.Evlr_Chain_Ok := True;
       R.Extra_Ok := True;
+      R.Crs_Ok := True;
       R.Is_Laz := False;
       R.Laz_Info_Ok := False;
       R.Laz_Compressor := Laz_Compressor_Unknown;

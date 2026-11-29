@@ -2,8 +2,8 @@ with AUnit; use AUnit;
 with AUnit.Test_Cases;
 with AUnit.Test_Suites;
 
---  VLR/EVLR header checks plus a full file-layout E2E:
---  header + 2 VLRs + payload + 2 raw points, all hand-built.
+--  VLR/EVLR header checks, GeoTIFF + WKT payload views, plus
+--  full file-layout E2Es, all hand-built.
 package Vlr_Tests is
 
    type Test is new AUnit.Test_Cases.Test_Case with null record;

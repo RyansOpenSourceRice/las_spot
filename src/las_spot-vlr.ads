@@ -20,8 +20,9 @@ is
      To_User_Id ("LASF_Projection");
    Lasf_Spec_Id : constant Types.User_Id := To_User_Id ("LASF_Spec");
 
-   --  Well-known record IDs under LASF_Projection.
-   GeoTiff_Directory_Tag : constant := 34_735;
+    --  Well-known record IDs under LASF_Projection.
+    Math_Transform_Record_Id : constant := 2_111;
+    GeoTiff_Directory_Tag   : constant := 34_735;
    GeoTiff_Doubles_Tag   : constant := 34_736;
    GeoTiff_Ascii_Tag     : constant := 34_737;
    Wkt_Record_Id         : constant := 2_112;

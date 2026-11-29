@@ -1,5 +1,6 @@
 with Ada.Streams.Stream_IO;
 with Las_Spot.Extra_Bytes;
+with Las_Spot.Wkt;
 
 package body Las_Spot.IO
   with SPARK_Mode => Off
@@ -447,9 +448,10 @@ is
        H    : out Header.Public_Header;
        R    : out Validate.Report) return Boolean
     is
-       Size    : Unsigned_64;
-       Off     : Unsigned_64;
-       End_Off : Unsigned_64;
+       Size      : Unsigned_64;
+       Off       : Unsigned_64;
+       End_Off   : Unsigned_64;
+       Wkt_Count : Natural := 0;
     begin
        R := Validate.Unchecked;
        if not Read_Header (Path, H) then
@@ -509,6 +511,9 @@ is
                       end;
                    end if;
                 end if;
+                if Wkt.Is_Wkt (V) then
+                   Wkt_Count := Wkt_Count + 1;
+                end if;
                 Off := End_Off;
              end;
           end loop;
@@ -542,10 +547,25 @@ is
                    R.Evlr_Chain_Ok := False;
                    exit;
                 end if;
+                if V.User_Id = Vlr.Lasf_Projection_Id
+                  and then (V.Record_Id = Vlr.Wkt_Record_Id
+                    or V.Record_Id = Vlr.Math_Transform_Record_Id)
+                then
+                   Wkt_Count := Wkt_Count + 1;
+                end if;
                 Off := End_Off;
              end;
           end loop;
        end if;
+
+       --  CRS coherence (R15 section 2.2, Table 2).
+       R.Crs_Ok :=
+         Wkt_Count <= 1
+         and (if H.Point_Format >= 6
+              then Wkt.Uses_Wkt (H.Global_Encoding))
+         and (if Wkt.Uses_Wkt (H.Global_Encoding)
+              then Wkt_Count = 1
+              else True);
 
         --  Extra Bytes: sum described bytes across every LASF_Spec
         --  record-4 VLR and compare against the record's actual
